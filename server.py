@@ -30,20 +30,12 @@ except Exception:
     HAVE_NEATLOGS = False
 
 AUTH_ENABLED = os.environ.get("SILICA_REQUIRE_AUTH", "") == "1"
-AUTH_USERS = {"webofjee@gmail.com": "Suhas@2007"}  # fallback local user
+AUTH_USERS = {}
 AUTH_TOKENS = {}  # token -> email
 
-try:
-    import boto3
-    _boto_session = boto3.Session(
-        region_name=os.environ.get("AWS_REGION", "ap-south-1")
-    )
-    _dynamodb = _boto_session.resource("dynamodb")
-    _users_table = _dynamodb.Table("silica-users")
-    HAVE_DYNAMODB = True
-except Exception as _e:
-    HAVE_DYNAMODB = False
-    _users_table = None
+# Sovereign auth mode (AWS DynamoDB / boto3 disabled)
+HAVE_DYNAMODB = False
+_users_table = None
 
 def _auth_check(path, headers):
     if not AUTH_ENABLED: return True, None

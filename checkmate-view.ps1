@@ -123,7 +123,7 @@ if (-not $Response.allowed -or $Response.status -ne "ACTIVE") {
 # ACCESS GRANTED
 Write-Host "  ACTOR:         @$CleanDev (TRUSTED)" -ForegroundColor Green
 Write-Host "  ASSET:         $FileName" -ForegroundColor White
-Write-Host "  DECISION:      ALLOW (Verified in AWS DynamoDB)" -ForegroundColor Green
+Write-Host "  DECISION:      ALLOW (Verified by Checkmate Control Plane)" -ForegroundColor Green
 Write-Host "  KEM SUITE:     $($Response.kem_suite)" -ForegroundColor White
 Write-Host "  AUDIT ID:      $($Response.requestId)" -ForegroundColor DarkGray
 Write-Host "------------------------------------------------------------" -ForegroundColor DarkGray

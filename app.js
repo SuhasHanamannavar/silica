@@ -661,7 +661,7 @@ if (-not $r.allowed -or $r.status -ne 'ACTIVE') {
 
 Write-Host "  ACTOR:         @$a (TRUSTED)" -ForegroundColor Green
 Write-Host "  ASSET:         $doc" -ForegroundColor White
-Write-Host "  DECISION:      ALLOW (Verified in AWS DynamoDB)" -ForegroundColor Green
+Write-Host "  DECISION:      ALLOW (Verified by Checkmate Control Plane)" -ForegroundColor Green
 Write-Host "  KEM SUITE:     $($r.kem_suite)" -ForegroundColor White
 Write-Host "  AUDIT ID:      $($r.requestId)" -ForegroundColor DarkGray
 Write-Host "------------------------------------------------------------" -ForegroundColor DarkGray
