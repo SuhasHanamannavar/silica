@@ -7,7 +7,7 @@
     "start": "python3 -m http.server 80",
     "view": "powershell -NoProfile -ExecutionPolicy Bypass -File ./checkmate-view.ps1",
     "checkmate:view": "powershell -NoProfile -ExecutionPolicy Bypass -File ./checkmate-view.ps1",
-    "checkmate:activate": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"irm https://checkmateee.vercel.app/api/activate.ps1 | iex\""
+    "checkmate:activate": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$env:CHECKMATE_API_KEY='cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0'; irm https://checkmateee.vercel.app/api/activate.ps1 | iex\""
   },
   "repository": {
     "type": "git",

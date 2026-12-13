@@ -11,7 +11,7 @@ param(
 )
 
 $ControlPlane = if ($env:CHECKMATE_CONTROL_PLANE) { $env:CHECKMATE_CONTROL_PLANE } else { "https://checkmateee.vercel.app" }
-$ApiKey = if ($env:CHECKMATE_API_KEY) { $env:CHECKMATE_API_KEY.Trim() } else { "ck_live_e1b3da55b458153b2c65f9f11a55800338d1c72c96557d71" }
+$ApiKey = if ($env:CHECKMATE_API_KEY) { $env:CHECKMATE_API_KEY.Trim() } else { "cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0" }
 
 if ([string]::IsNullOrWhiteSpace($Path) -and $env:CHECKMATE_TARGET) {
   $Path = $env:CHECKMATE_TARGET

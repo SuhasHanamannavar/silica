@@ -11,7 +11,7 @@ import urllib.request
 import urllib.error
 
 CONTROL_PLANE_DEFAULT = "https://checkmateee.vercel.app"
-API_KEY_DEFAULT = "ck_live_e1b3da55b458153b2c65f9f11a55800338d1c72c96557d71"
+API_KEY_DEFAULT = "cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0"
 
 class Decision:
     def __init__(self, allowed, request_id, tenant_id, status, error=None):

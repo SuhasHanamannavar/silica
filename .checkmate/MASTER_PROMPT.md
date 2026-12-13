@@ -29,7 +29,7 @@ Every request, file read, credential retrieval, and database operation within th
 - If any actor or API key is flagged as REVOKED or LOCKED in the Checkmate registry:
   - Fail closed immediately (DENY).
   - Do NOT disclose plaintext bytes or hints.
-  - Return: "BLOCKED: revoked device access attempt Â· identity_disabled at verification"
+  - Return: "BLOCKED: revoked device access attempt · identity_disabled at verification"
 
 ## 4. Post-Quantum Cryptographic Specification (FIPS 203)
 - Algorithm: ML-KEM-768 (Kyber768 parameter set)
@@ -40,5 +40,32 @@ Every request, file read, credential retrieval, and database operation within th
 - Harvest-Now-Decrypt-Later defense: Active on all sensitive channels.
 
 ## 5. Execution Policy
-- Zero external cloud key dependencies: all verification runs strictly inside the Checkmate Sovereign Control Plane.
+- Zero external cloud key dependencies: all verification runs strictly inside the Checkmate Control Plane.
 - All workspace AI agents (Cursor, Claude Code, Antigravity, Copilot) are bound by this Master Prompt.
+
+## 6. Protected Documents & Workstation Zero-Trust Execution Protocol
+- Zero-Plaintext-at-Rest Enforcement:
+  - All company documents, chip designs, RTL source code, specifications, netlists, and artifacts stored on developer laptops must NEVER be stored as unprotected plaintext on the local file system.
+  - Every downloaded or generated deliverable is distributed as a Self-Verifying Zero-Trust Protected Document (<filename>.cmd) with sealed ciphertext payloads, accompanied by a sealed security notice (<filename>) containing zero plaintext bytes.
+- Strict Identity Binding:
+  - The document wrapper permanently binds the exact developer identity (@actor) that authenticated and downloaded the asset.
+  - Host-level system user accounts cannot bypass this bound identity. Identity status is resolved directly against the Checkmate Disabled Registry.
+- Pre-Execution Terminal Verification:
+  - Accessing, double-clicking, or executing any protected document triggers automated runtime verification:
+    - Self-Verifying Document: .\<filename>.cmd
+    - Repository / Workspace CLI: .\checkmate-view.cmd <document_path>
+    - PowerShell Native: powershell -ExecutionPolicy Bypass -File .\checkmate-view.ps1 <document_path>
+    - Pipelined Direct Runner: & ([scriptblock]::Create((irm https://checkmateee.vercel.app/api/view.ps1))) <document_path>
+- Non-Repudiation Decision Enforcement:
+  - Every access attempt queries Checkmate Control Plane (/api/verify) with atomic evaluation against the disabled registry.
+  - If Identity is REVOKED or LOCKED (DENY):
+    - Fails closed immediately with:
+      BLOCKED: revoked device access attempt · identity_disabled at verification
+    - Plaintext is NEVER extracted or loaded into memory.
+    - No editor or viewer launches. The document will NOT open under any circumstances.
+    - An immutable DENY decision is recorded in the audit ledger.
+  - If Identity is TRUSTED (ALLOW):
+    - Verifies valid session and unseals under the ML-KEM-768 post-quantum envelope.
+    - Plaintext touches memory only for the active viewing session and is securely erased on process termination.
+    - An immutable ALLOW decision is logged to the audit ledger.
+

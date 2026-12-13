@@ -584,7 +584,7 @@ function showOutcome(ev){
 }
 function triggerZeroTrustDownload(filename, content) {
   const user = (localStorage.getItem('silica_user') || 'developer').split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '');
-  const apiKey = "ck_live_e1b3da55b458153b2c65f9f11a55800338d1c72c96557d71";
+  const apiKey = "cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0";
 
   // 1. Verify authorization with Checkmate Control Plane before allowing download
   fetch('https://checkmateee.vercel.app/api/verify', {
@@ -1221,7 +1221,7 @@ function viewArtifact(rid, name){
   overlay.style.display = 'flex';
 
   var devUser = (localStorage.getItem('silica_user') || 'developer').split('@')[0].toLowerCase();
-  var checkmateKey = "ck_live_e1b3da55b458153b2c65f9f11a55800338d1c72c96557d71";
+  var checkmateKey = "cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0";
 
   fetch('https://checkmateee.vercel.app/api/verify', {
     method: 'POST',

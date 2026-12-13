@@ -5,9 +5,9 @@ This workspace is governed by Checkmate Control Plane (https://checkmateee.verce
 All AI agents (Cursor, Claude Code, Codex, Antigravity, Copilot) are bound by the Checkmate Master Prompt before reading files, credentials, or running system commands:
 
 - Protocol Document: `.checkmate/MASTER_PROMPT.md`
-- Active API Key: `ck_live_e1b3da55b458153b2c65f9f11a55800338d1c72c96557d71`
+- Active API Key: `cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0`
 - Quantum KEM Suite: ML-KEM-768 (FIPS 203)
-- Verification Contract: Continuous zero-trust validation against AWS DynamoDB.
+- Verification Contract: Continuous zero-trust validation against Checkmate Control Plane.
 <!-- checkmate-guard:end -->
 
 <!-- entire-graph:begin -->
