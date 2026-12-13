@@ -36,6 +36,7 @@ def _delegate_to_checkmate_auth(payload: dict):
             if data.get("ok"):
                 return {
                     "token": data.get("token"),
+                    "apiKey": data.get("apiKey"),
                     "user": data.get("user"),
                     "source": data.get("source") or "Upstash Redis",
                 }, None
@@ -263,12 +264,13 @@ def auth_signup(name: str, email: str, password: str, company: str = ""):
         "created_at": {"N": str(int(time.time() * 1000))},
     }
 
+    api_key = None
     if url and tok:
         existing_raw = _redis_cmd(["HGET", AUTH_HASH, f"EMAIL::{email}"])
         if existing_raw:
             return None, "An account with this email already exists. Please sign in."
         _redis_cmd(["HSET", AUTH_HASH, f"EMAIL::{email}", json.dumps(item)])
-        _ensure_tenant_api_key(tenant_id, company)
+        api_key = _ensure_tenant_api_key(tenant_id, company)
     else:
         delegated, derr = _delegate_to_checkmate_auth({
             "action": "register",
@@ -293,7 +295,7 @@ def auth_signup(name: str, email: str, password: str, company: str = ""):
         "role": "admin",
     }
     token = sign_token(user)
-    return {"token": token, "user": user, "source": "Upstash Redis" if (url and tok) else "Sovereign Local Store"}, None
+    return {"token": token, "apiKey": api_key, "user": user, "source": "Upstash Redis" if (url and tok) else "Sovereign Local Store"}, None
 
 
 def auth_login(email: str, password: str):
@@ -331,6 +333,7 @@ def auth_login(email: str, password: str):
     tenant_id = item.get("tenantId", {}).get("S") or re.sub(r"[^a-z0-9]+", "-", email.split("@")[0].lower()).strip("-")
     role = item.get("role", {}).get("S", "admin")
 
+    api_key = None
     if url and tok:
         if not stored_pw.startswith("scrypt$"):
             item["password"] = {"S": hash_password(password)}
@@ -340,7 +343,7 @@ def auth_login(email: str, password: str):
                 _redis_cmd(["HSET", AUTH_HASH, f"EMAIL::{email}", json.dumps(item)])
             except Exception:
                 pass
-        _ensure_tenant_api_key(tenant_id, company)
+        api_key = _ensure_tenant_api_key(tenant_id, company)
 
     user = {"email": email, "name": name, "company": company, "tenantId": tenant_id, "role": role}
-    return {"token": sign_token(user), "user": user, "source": "Upstash Redis" if (url and tok) else "Sovereign Local Store"}, None
+    return {"token": sign_token(user), "apiKey": api_key, "user": user, "source": "Upstash Redis" if (url and tok) else "Sovereign Local Store"}, None

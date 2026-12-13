@@ -584,7 +584,7 @@ function showOutcome(ev){
 }
 function triggerZeroTrustDownload(filename, content) {
   const user = (localStorage.getItem('silica_user') || 'developer').split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '');
-  const apiKey = "cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0";
+  const apiKey = localStorage.getItem('checkmate_api_key') || "cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0";
 
   // 1. Verify authorization with Checkmate Control Plane before allowing download
   fetch('https://checkmateee.vercel.app/api/verify', {
@@ -594,6 +594,7 @@ function triggerZeroTrustDownload(filename, content) {
       apiKey: apiKey,
       actor: user,
       asset: filename,
+      tenantId: localStorage.getItem('checkmate_tenant') || 'lithnut',
       action: 'protected_read'
     })
   })
@@ -1221,7 +1222,7 @@ function viewArtifact(rid, name){
   overlay.style.display = 'flex';
 
   var devUser = (localStorage.getItem('silica_user') || 'developer').split('@')[0].toLowerCase();
-  var checkmateKey = "cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0";
+  var checkmateKey = localStorage.getItem('checkmate_api_key') || "cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0";
 
   fetch('https://checkmateee.vercel.app/api/verify', {
     method: 'POST',
@@ -1230,6 +1231,7 @@ function viewArtifact(rid, name){
       apiKey: checkmateKey,
       actor: devUser,
       asset: name,
+      tenantId: localStorage.getItem('checkmate_tenant') || 'lithnut',
       action: 'protected_read'
     })
   })

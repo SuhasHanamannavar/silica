@@ -100,16 +100,19 @@
 
           // Checkmate Zero-Trust continuous heartbeat verification
           var cleanDev = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'engineer';
+          var activeTenant = localStorage.getItem('checkmate_tenant') || 'lithnut';
+          var activeKey = localStorage.getItem('checkmate_api_key') || 'cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0';
           fetch('https://checkmateee.vercel.app/api/activate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              apiKey: 'cm_live_54c31da14a28660a91aae1da68cb524e13f102a77e67d0e0',
+              apiKey: activeKey,
               developer: cleanDev,
               name: dn,
               email: email,
               hostname: window.location.hostname || 'silica-workspace',
-              workspace: 'silica'
+              tenantId: activeTenant,
+              workspace: activeTenant
             })
           }).then(function(res) { return res.json(); }).then(function(data) {
             if (data.status === 'REVOKED' || (data.error && data.error.includes('BLOCKED'))) {

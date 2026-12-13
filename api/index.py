@@ -224,6 +224,7 @@ class handler(BaseHTTPRequestHandler):
                 return self._send(200, {
                     "ok": True,
                     "token": res["token"],
+                    "apiKey": res.get("apiKey"),
                     "email": res["user"]["email"],
                     "name": res["user"]["name"],
                     "company": res["user"]["company"],
@@ -245,6 +246,7 @@ class handler(BaseHTTPRequestHandler):
                 return self._send(201, {
                     "ok": True,
                     "token": res["token"],
+                    "apiKey": res.get("apiKey"),
                     "email": res["user"]["email"],
                     "name": res["user"]["name"],
                     "company": res["user"]["company"],
