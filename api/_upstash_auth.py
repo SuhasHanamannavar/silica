@@ -12,12 +12,42 @@ import re
 import secrets
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
 AUTH_HASH = "cm:table:silica-users"
 DATA_HASH = "cm:table:kin-data"
 LOCAL_AUTH_FILE = os.path.join(tempfile.gettempdir(), "silica-sovereign-users.json")
+CHECKMATE_AUTH_ORIGIN = os.environ.get("CHECKMATE_AUTH_ORIGIN", "https://checkmateee-self.vercel.app")
+
+
+def _delegate_to_checkmate_auth(payload: dict):
+    endpoint = CHECKMATE_AUTH_ORIGIN.rstrip("/") + "/api/auth"
+    req = urllib.request.Request(
+        endpoint,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if data.get("ok"):
+                return {
+                    "token": data.get("token"),
+                    "user": data.get("user"),
+                    "source": data.get("source") or "Upstash Redis",
+                }, None
+            return None, data.get("error") or "Authentication failed"
+    except urllib.error.HTTPError as he:
+        try:
+            err_body = json.loads(he.read().decode("utf-8"))
+            return None, err_body.get("error") or f"HTTP {he.code}"
+        except Exception:
+            return None, f"Authentication failed (HTTP {he.code})"
+    except Exception:
+        return None, None
 
 
 def _load_local_users():
@@ -240,6 +270,15 @@ def auth_signup(name: str, email: str, password: str, company: str = ""):
         _redis_cmd(["HSET", AUTH_HASH, f"EMAIL::{email}", json.dumps(item)])
         _ensure_tenant_api_key(tenant_id, company)
     else:
+        delegated, derr = _delegate_to_checkmate_auth({
+            "action": "register",
+            "email": email,
+            "password": password,
+            "name": name,
+            "company": company,
+        })
+        if delegated or derr:
+            return delegated, derr
         local_users = _load_local_users()
         if email in local_users:
             return None, "An account with this email already exists. Please sign in."
@@ -271,6 +310,13 @@ def auth_login(email: str, password: str):
             return None, "Account not found. Switch to Create Account to register."
         item = json.loads(raw)
     else:
+        delegated, derr = _delegate_to_checkmate_auth({
+            "action": "login",
+            "email": email,
+            "password": password,
+        })
+        if delegated or derr:
+            return delegated, derr
         local_users = _load_local_users()
         item = local_users.get(email)
         if not item:
