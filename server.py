@@ -33,54 +33,48 @@ AUTH_ENABLED = os.environ.get("SILICA_REQUIRE_AUTH", "") == "1"
 AUTH_USERS = {}
 AUTH_TOKENS = {}  # token -> email
 
-# Sovereign auth mode (AWS DynamoDB / boto3 disabled)
-HAVE_DYNAMODB = False
-_users_table = None
+try:
+    from api._upstash_auth import auth_login as _upstash_login, auth_signup as _upstash_signup, verify_token as _upstash_verify_token
+    HAVE_UPSTASH_AUTH = True
+except Exception:
+    HAVE_UPSTASH_AUTH = False
 
 def _auth_check(path, headers):
     if not AUTH_ENABLED: return True, None
     if path in ("/api/health", "/api/login", "/api/signup", "/api/agents/health"): return True, None
     h = headers.get("Authorization", "")
     if h.startswith("Bearer "):
-        tok = h[7:]
+        tok = h[7:].strip()
+        if HAVE_UPSTASH_AUTH:
+            v = _upstash_verify_token(tok)
+            if v: return True, v.get("email")
         if tok in AUTH_TOKENS: return True, AUTH_TOKENS[tok]
     return False, None
 
 def _auth_login(email, password):
-    if HAVE_DYNAMODB and _users_table:
-        try:
-            res = _users_table.get_item(Key={"email": email})
-            item = res.get("Item")
-            if item and item.get("password") == password:
-                tok = _secrets.token_hex(24)
-                AUTH_TOKENS[tok] = email
-                return tok, item.get("name", email.split("@")[0])
-        except Exception:
-            pass
+    if HAVE_UPSTASH_AUTH:
+        res, err = _upstash_login(email, password)
+        if res:
+            tok = res["token"]
+            AUTH_TOKENS[tok] = res["user"]["email"]
+            return tok, res["user"]["name"]
+        return None, None
     if AUTH_USERS.get(email) == password:
         tok = _secrets.token_hex(24)
         AUTH_TOKENS[tok] = email
-        return tok, "Suhas Hanamannavar"
+        return tok, email.split("@")[0]
     return None, None
 
 def _auth_signup(name, email, password, company=""):
     if not email or not password or len(password) < 4:
         return None, "Invalid email or password (min 4 characters)"
-    if HAVE_DYNAMODB and _users_table:
-        try:
-            existing = _users_table.get_item(Key={"email": email}).get("Item")
-            if existing:
-                return None, "An account with this email already exists"
-            _users_table.put_item(Item={
-                "email": email,
-                "password": password,
-                "name": name or email.split("@")[0],
-                "company": company or "Independent",
-                "role": "engineer",
-                "created_at": int(time.time())
-            })
-        except Exception as e:
-            return None, f"Database error: {e}"
+    if HAVE_UPSTASH_AUTH:
+        res, err = _upstash_signup(name, email, password, company)
+        if res:
+            tok = res["token"]
+            AUTH_TOKENS[tok] = res["user"]["email"]
+            return tok, None
+        return None, err
     AUTH_USERS[email] = password
     tok = _secrets.token_hex(24)
     AUTH_TOKENS[tok] = email
@@ -656,7 +650,7 @@ class Handler(BaseHTTPRequestHandler):
             company = payload.get("company", "")
             tok, err = _auth_signup(name, email, pwd, company)
             if tok:
-                return self._send(200, {"ok": True, "token": tok, "email": email, "name": name or email.split("@")[0], "message": "Account created in AWS DynamoDB successfully!"})
+                return self._send(200, {"ok": True, "token": tok, "email": email, "name": name or email.split("@")[0], "message": "Account created in Upstash Redis successfully!"})
             else:
                 return self._send(400, {"ok": False, "error": err or "Failed to register account"})
         elif p == "/api/chat":

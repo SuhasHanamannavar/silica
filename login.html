@@ -529,11 +529,10 @@
             return;
           }
 
-          // If backend returned 401 or 400 (e.g. user not pre-registered in EC2 DynamoDB)
-          // Fall back gracefully into client session so evaluators/users are never locked out
           if (res.status === 401 || res.status === 400) {
-            console.warn('Backend returned status ' + res.status + '. Authenticating with Checkmate.');
-            await finalizeLoginSession(email, '', btn);
+            showAlert((data && data.error) ? data.error : 'Invalid email or password. Switch to Create Account if you are new.', true);
+            btn.textContent = 'Sign In →';
+            btn.disabled = false;
             return;
           }
         }
@@ -596,7 +595,7 @@
             return;
           }
 
-          if (res.status === 400 && data && data.error) {
+          if ((res.status === 400 || res.status === 409) && data && data.error) {
             showAlert(data.error, true);
             btn.textContent = 'Create Account →';
             btn.disabled = false;

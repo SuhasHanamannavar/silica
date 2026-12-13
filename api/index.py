@@ -12,7 +12,15 @@ from urllib.parse import urlparse, unquote, parse_qs
 from http.server import BaseHTTPRequestHandler
 
 # Add root directory to sys.path so product_architect can be imported
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+API_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(API_DIR)
+if API_DIR not in sys.path:
+    sys.path.insert(0, API_DIR)
+try:
+    from _upstash_auth import auth_login as _upstash_login, auth_signup as _upstash_signup, verify_token as _upstash_verify_token
+    _AUTH_OK = True
+except Exception:
+    _AUTH_OK = False
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
@@ -180,6 +188,17 @@ class handler(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send(500, {"error": f"Templates error: {str(e)}"})
 
+        elif p == "/api/auth/me":
+            if not _AUTH_OK:
+                return self._send(200, {"authenticated": False, "user": None})
+            auth_h = self.headers.get("Authorization", "")
+            if not auth_h.startswith("Bearer "):
+                return self._send(200, {"authenticated": False, "user": None})
+            verified = _upstash_verify_token(auth_h[7:].strip())
+            if not verified:
+                return self._send(401, {"authenticated": False, "error": "Invalid or expired token"})
+            return self._send(200, {"authenticated": True, "user": verified})
+
         else:
             return self._send(200, {
                 "status": "ok",
@@ -197,7 +216,46 @@ class handler(BaseHTTPRequestHandler):
         except Exception:
             payload = {}
             
-        if p == "/api/architect/run":
+        if p == "/api/login":
+            if not _AUTH_OK:
+                return self._send(500, {"ok": False, "error": "Authentication module unavailable"})
+            res, err = _upstash_login(payload.get("email", ""), payload.get("password", ""))
+            if res:
+                return self._send(200, {
+                    "ok": True,
+                    "token": res["token"],
+                    "email": res["user"]["email"],
+                    "name": res["user"]["name"],
+                    "company": res["user"]["company"],
+                    "tenantId": res["user"]["tenantId"],
+                    "source": res["source"],
+                })
+            return self._send(401, {"ok": False, "error": err or "Invalid email or password"})
+
+        elif p == "/api/signup":
+            if not _AUTH_OK:
+                return self._send(500, {"ok": False, "error": "Authentication module unavailable"})
+            res, err = _upstash_signup(
+                payload.get("name", ""),
+                payload.get("email", ""),
+                payload.get("password", ""),
+                payload.get("company", ""),
+            )
+            if res:
+                return self._send(201, {
+                    "ok": True,
+                    "token": res["token"],
+                    "email": res["user"]["email"],
+                    "name": res["user"]["name"],
+                    "company": res["user"]["company"],
+                    "tenantId": res["user"]["tenantId"],
+                    "source": res["source"],
+                    "message": "Account created in Upstash Redis successfully!",
+                })
+            status_code = 409 if (err and "already exists" in err) else 400
+            return self._send(status_code, {"ok": False, "error": err or "Failed to register account"})
+
+        elif p == "/api/architect/run":
             if not _ORCH_OK or not _ORCH:
                 return self._send(500, {"error": f"Orchestrator unavailable: {_ORCH_ERR}"})
                 
