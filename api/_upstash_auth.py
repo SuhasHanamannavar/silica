@@ -10,12 +10,34 @@ import json
 import os
 import re
 import secrets
+import tempfile
 import time
 import urllib.request
 from datetime import datetime, timezone
 
 AUTH_HASH = "cm:table:silica-users"
 DATA_HASH = "cm:table:kin-data"
+LOCAL_AUTH_FILE = os.path.join(tempfile.gettempdir(), "silica-sovereign-users.json")
+
+
+def _load_local_users():
+    try:
+        if os.path.isfile(LOCAL_AUTH_FILE):
+            with open(LOCAL_AUTH_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except Exception:
+        pass
+    return {}
+
+
+def _save_local_users(users: dict):
+    try:
+        with open(LOCAL_AUTH_FILE, "w", encoding="utf-8") as f:
+            json.dump(users, f)
+    except Exception:
+        pass
 
 
 def _load_local_env():
@@ -200,23 +222,29 @@ def auth_signup(name: str, email: str, password: str, company: str = ""):
     tenant_id = slug or f"tenant-{secrets.token_hex(3)}"
 
     url, tok = _upstash_creds()
+    pw_hash = hash_password(password)
+    item = {
+        "email": {"S": email},
+        "password": {"S": pw_hash},
+        "name": {"S": name},
+        "company": {"S": company},
+        "tenantId": {"S": tenant_id},
+        "role": {"S": "admin"},
+        "created_at": {"N": str(int(time.time() * 1000))},
+    }
+
     if url and tok:
         existing_raw = _redis_cmd(["HGET", AUTH_HASH, f"EMAIL::{email}"])
         if existing_raw:
             return None, "An account with this email already exists. Please sign in."
-
-        pw_hash = hash_password(password)
-        item = {
-            "email": {"S": email},
-            "password": {"S": pw_hash},
-            "name": {"S": name},
-            "company": {"S": company},
-            "tenantId": {"S": tenant_id},
-            "role": {"S": "admin"},
-            "created_at": {"N": str(int(time.time() * 1000))},
-        }
         _redis_cmd(["HSET", AUTH_HASH, f"EMAIL::{email}", json.dumps(item)])
         _ensure_tenant_api_key(tenant_id, company)
+    else:
+        local_users = _load_local_users()
+        if email in local_users:
+            return None, "An account with this email already exists. Please sign in."
+        local_users[email] = item
+        _save_local_users(local_users)
 
     user = {
         "email": email,
@@ -226,7 +254,7 @@ def auth_signup(name: str, email: str, password: str, company: str = ""):
         "role": "admin",
     }
     token = sign_token(user)
-    return {"token": token, "user": user, "source": "Upstash Redis" if (url and tok) else "Local"}, None
+    return {"token": token, "user": user, "source": "Upstash Redis" if (url and tok) else "Sovereign Local Store"}, None
 
 
 def auth_login(email: str, password: str):
@@ -236,20 +264,28 @@ def auth_login(email: str, password: str):
         return None, "Email and password are required"
 
     url, tok = _upstash_creds()
+    item = None
     if url and tok:
         raw = _redis_cmd(["HGET", AUTH_HASH, f"EMAIL::{email}"])
         if not raw:
             return None, "Account not found. Switch to Create Account to register."
         item = json.loads(raw)
-        stored_pw = item.get("password", {}).get("S", "")
-        if not verify_password(password, stored_pw):
-            return None, "Incorrect password for this account."
+    else:
+        local_users = _load_local_users()
+        item = local_users.get(email)
+        if not item:
+            return None, "Account not found. Switch to Create Account to register."
 
-        name = item.get("name", {}).get("S", email.split("@")[0])
-        company = item.get("company", {}).get("S", f"{name} Workspace")
-        tenant_id = item.get("tenantId", {}).get("S") or re.sub(r"[^a-z0-9]+", "-", email.split("@")[0].lower()).strip("-")
-        role = item.get("role", {}).get("S", "admin")
+    stored_pw = item.get("password", {}).get("S", "")
+    if not verify_password(password, stored_pw):
+        return None, "Incorrect password for this account."
 
+    name = item.get("name", {}).get("S", email.split("@")[0])
+    company = item.get("company", {}).get("S", f"{name} Workspace")
+    tenant_id = item.get("tenantId", {}).get("S") or re.sub(r"[^a-z0-9]+", "-", email.split("@")[0].lower()).strip("-")
+    role = item.get("role", {}).get("S", "admin")
+
+    if url and tok:
         if not stored_pw.startswith("scrypt$"):
             item["password"] = {"S": hash_password(password)}
             item["company"] = {"S": company}
@@ -258,9 +294,7 @@ def auth_login(email: str, password: str):
                 _redis_cmd(["HSET", AUTH_HASH, f"EMAIL::{email}", json.dumps(item)])
             except Exception:
                 pass
-
         _ensure_tenant_api_key(tenant_id, company)
-        user = {"email": email, "name": name, "company": company, "tenantId": tenant_id, "role": role}
-        return {"token": sign_token(user), "user": user, "source": "Upstash Redis"}, None
 
-    return None, "Authentication store not configured"
+    user = {"email": email, "name": name, "company": company, "tenantId": tenant_id, "role": role}
+    return {"token": sign_token(user), "user": user, "source": "Upstash Redis" if (url and tok) else "Sovereign Local Store"}, None
